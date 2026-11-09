@@ -21,6 +21,14 @@
     const RE_OGGETTO = /oggetto\s*:?\s*(.+)/i;
     const PAROLE_VUOTE = "il giorno|il|dal|al|alle|dalle|ore|del|data|giorno|h";
 
+    const ORDINALI = { prim: 1, second: 2, terz: 3, quart: 4, quint: 5 };
+    const RE_SIGLA = /(?<![A-Za-z\d:])([1-5])(?:[ªº°^]\s?)?([A-I])(?:\s?[-–—]\s?(?:[1-5](?:[ªº°^]\s?)?)?([A-I]))?(?![A-Za-z\d])/g;
+    const RE_SIGLA_LIBERA = /(?<![A-Za-z\d:])([1-5])\s?[ªº°^]?\s?([A-I])(?:\s?[-–—]\s?(?:[1-5]\s?[ªº°^]?\s?)?([A-I]))?(?![A-Za-z\d])/g;
+    const RE_BLOCCO_CLASSI = /\bclass[ei]\b([^.;\n]*)/gi;
+    const RE_ORDINALE = /\b(prim|second|terz|quart|quint)[ae]\b/gi;
+    const RE_SEZIONE = /\bsez(?:ione|\.)?\s*([A-I])\b/g;
+    const RE_TUTTE_CLASSI = /\b(?:tutte\s+le\s+classi|tutti\s+gli\s+studenti|tutte\s+le\s+sezioni)\b/i;
+
     const stile = document.createElement("style");
     stile.textContent = `
         #dropOverlay {
@@ -296,15 +304,56 @@
         return evento;
     }
 
+    function aggiungiClasse(lista, anno, sezione) {
+        if (!lista.some((c) => c.anno === anno && c.sezione === sezione)) lista.push({ anno, sezione });
+    }
+
+    function aggiungiIntervallo(lista, anno, da, a) {
+        const inizio = da.charCodeAt(0);
+        const fine = a ? a.charCodeAt(0) : inizio;
+        if (fine < inizio) {
+            aggiungiClasse(lista, anno, da);
+            aggiungiClasse(lista, anno, a);
+            return;
+        }
+        for (let c = inizio; c <= fine; c++) aggiungiClasse(lista, anno, String.fromCharCode(c));
+    }
+
+    function leggiSigle(testo, regex, lista) {
+        for (const m of testo.matchAll(regex)) aggiungiIntervallo(lista, Number(m[1]), m[2], m[3]);
+    }
+
+    function rilevaClassi(testo) {
+        const lista = [];
+        const tutte = RE_TUTTE_CLASSI.test(testo);
+
+        leggiSigle(testo, RE_SIGLA, lista);
+
+        for (const blocco of testo.matchAll(RE_BLOCCO_CLASSI)) {
+            leggiSigle(blocco[1], RE_SIGLA_LIBERA, lista);
+            for (const parola of blocco[1].matchAll(RE_ORDINALE)) {
+                const anno = ORDINALI[parola[1].toLowerCase()];
+                const dopo = blocco[1].slice(parola.index + parola[0].length).match(/^\s+([A-I])\b/);
+                aggiungiClasse(lista, anno, dopo ? dopo[1] : null);
+            }
+        }
+
+        for (const m of testo.matchAll(RE_SEZIONE)) aggiungiClasse(lista, null, m[1]);
+
+        return { tutte, lista };
+    }
+
     function estraiEventi(testo, nomeFile) {
         const righe = testo.split(/\r?\n/).map((r) => r.trim()).filter(Boolean);
         const oggetto = (testo.match(RE_OGGETTO) || [])[1];
         const nomeBase = nomeFile.replace(/\.[^.]+$/, "");
+        const analisi = righe.map((riga) => ({ riga, evento: leggiRiga(riga) }));
+        const intestazione = rilevaClassi(analisi.filter((a) => !a.evento).map((a) => a.riga).join("\n"));
+        const classiIntestazione = intestazione.tutte ? [] : intestazione.lista;
         const trovati = [];
         let ultimaRiga = "";
 
-        for (const riga of righe) {
-            const evento = leggiRiga(riga);
+        for (const { riga, evento } of analisi) {
             if (!evento) {
                 if (riga.replace(/[^\p{L}]/gu, "").length >= 3) ultimaRiga = riga;
                 continue;
@@ -312,14 +361,23 @@
             const valido = evento.titoloGrezzo.replace(/[^\p{L}]/gu, "").length >= 3;
             const titolo = valido ? evento.titoloGrezzo : (oggetto ? oggetto.trim() : ultimaRiga || nomeBase);
             const { titoloGrezzo, ...campi } = evento;
+            const classiRiga = rilevaClassi(riga);
+            const classi = classiRiga.tutte ? [] : (classiRiga.lista.length ? classiRiga.lista : classiIntestazione);
             trovati.push({
                 id: `up_${Date.now()}_${trovati.length}`,
                 title: titolo.slice(0, 90),
                 description: `${riga}\n\n(Da: ${nomeFile})`,
+                classi,
                 ...campi
             });
         }
         return trovati;
+    }
+
+    function descriviClassi(eventi) {
+        const sigle = new Set();
+        eventi.forEach((e) => e.classi.forEach((c) => sigle.add(etichettaClasse(c))));
+        return sigle.size ? Array.from(sigle).join(", ") : "tutte le classi";
     }
 
     async function elabora(elenco) {
@@ -340,7 +398,7 @@
 
                 if (aggiunti.length) {
                     calendar.gotoDate(aggiunti[0].start);
-                    mostra(`${file.name}: aggiunti ${aggiunti.length} impegni`);
+                    mostra(`${file.name}: aggiunti ${aggiunti.length} impegni (${descriviClassi(aggiunti)})`);
                 } else {
                     mostra(`${file.name}: nessuna data trovata nel testo`);
                 }
@@ -399,7 +457,7 @@
     document.addEventListener("DOMContentLoaded", () => {
         calendar.addEventSource({
             id: "caricati",
-            events: (info, riuscito) => riuscito(leggiArchivio())
+            events: (info, riuscito) => riuscito(leggiArchivio().filter((e) => corrispondeFiltri(e.classi)))
         });
     });
 })();
