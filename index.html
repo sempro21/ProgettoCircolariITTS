@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendario Scolastico — Belluzzi da Vinci</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="circolari.css">
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/locales-all.global.min.js" defer></script>
+    <script src="login.js" defer></script>
+    <script src="script.js" defer></script>
+    <script src="dropzone.js" defer></script>
+</head>
+<body class="locked">
+    <div id="loginScreen" class="login-screen" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+        <form id="loginForm" class="login-box" autocomplete="on">
+            <h2 id="loginTitle" class="login-title">Accesso</h2>
+            <p class="login-sub">Istituto "Belluzzi da Vinci"</p>
+            <label for="loginUser">Username</label>
+            <input id="loginUser" name="username" type="text" autocomplete="username" required>
+            <label for="loginPass">Password</label>
+            <input id="loginPass" name="password" type="password" autocomplete="current-password" required>
+            <div id="loginError" class="login-error" role="alert"></div>
+            <button class="login-submit" type="submit">Entra</button>
+        </form>
+    </div>
+
+    <header class="topbar">
+        <span class="topbar-dot"></span>
+        <h1>Istituto "Belluzzi da Vinci" — Impegni &amp; Circolari</h1>
+        <div class="topbar-actions">
+            <a id="mailBtn" class="topbar-btn" href="mailto:matteosempro@gmail.com?subject=Calendario%20scolastico%20-%20Belluzzi%20da%20Vinci">&#9993; Invia mail</a>
+            <button id="logoutBtn" class="topbar-btn" type="button">Esci</button>
+        </div>
+    </header>
+
+    <nav class="filters" aria-label="Filtra per classe">
+        <div class="filter-group">
+            <label for="filtroAnno">Classe</label>
+            <select id="filtroAnno">
+                <option value="">Tutte</option>
+                <option value="1">Prima</option>
+                <option value="2">Seconda</option>
+                <option value="3">Terza</option>
+                <option value="4">Quarta</option>
+                <option value="5">Quinta</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="filtroSezione">Sezione</label>
+            <select id="filtroSezione">
+                <option value="">Tutte</option>
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+                <option value="E">E</option>
+                <option value="F">F</option>
+                <option value="G">G</option>
+                <option value="H">H</option>
+                <option value="I">I</option>
+            </select>
+        </div>
+        <button id="filtroReset" class="filter-reset" type="button">Azzera filtri</button>
+    </nav>
+
+    <main class="calendar-container">
+        <div id="calendar"></div>
+    </main>
+
+    <div id="eventModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-content">
+            <div id="modalTitle" class="modal-title"></div>
+            <div id="modalDate" class="modal-date"></div>
+            <div id="modalClassi" class="modal-classi"></div>
+            <div id="modalBody" class="modal-body"></div>
+            <button id="modalClose" class="modal-close" type="button">Chiudi</button>
+        </div>
+    </div>
+</body>
+</html>
